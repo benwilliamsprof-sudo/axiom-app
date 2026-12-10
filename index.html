@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AXIOM: AI teammates</title>
+<meta name="claude:search" content="A blueprint-style AI teammate workspace: tell the lead agent Atlas what you need and it hires persistent teammates with names, duties, memory and an approvals inbox, instead of one-off tasks or scheduled routines. Blueprint-blue drafting sheet with a grid, white lines, a team topology diagram, an activity log and search. Similar to multi-agent workspaces and AI coworker apps.">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineering drawing: precise, calm, monochrome
+   IDEA: a classic blueprint sheet: blue ground, white line-work, a double ruled border, a title block in the lower right
+   PICTURE: the working conversation and the team topology drawn as white line-work on the sheet
+   COLOUR and TYPE: blueprint blue in both themes, white ink, pale yellow only for what waits on you; Barlow Condensed titles, Barlow text, IBM Plex Mono labels
+   LAYOUT: one framed sheet: roster column | drawing area | inspector; title block beside the composer; strip + sheet on phones */
+:root{color-scheme:dark;--bg:#1d4f85;--bg2:#184574;--ink:#f4f8fc;--mute:rgba(226,237,250,.66);--line:rgba(255,255,255,.22);--line2:rgba(255,255,255,.55);
+--cyan:#ffffff;--cyan-s:rgba(255,255,255,.08);--amber:#ffd98a;--amber-s:rgba(255,217,138,.14);--mono:'IBM Plex Mono',ui-monospace,monospace;--panel:rgba(18,58,104,.55);--sheet:rgba(255,255,255,.04)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:15.5px/1.55 Barlow,system-ui,sans-serif;overflow:hidden;
+ background:radial-gradient(ellipse at 30% 20%,#2a609c 0,transparent 55%),radial-gradient(ellipse at 80% 90%,#173e6b 0,transparent 60%),var(--bg);}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:overlay;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}
+.frame{position:fixed;inset:10px;border:1.5px solid var(--line2);padding:5px}
+.frame::after{content:"";position:absolute;inset:4px;border:1px solid var(--line);pointer-events:none}
+.app{position:relative;display:grid;grid-template-columns:250px minmax(0,1fr) 320px;height:100%;
+ background:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px) 0 0/100px 100px,linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/100px 100px,
+ linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px) 0 0/20px 20px}
+.app.noside{grid-template-columns:250px minmax(0,1fr)}
+.app.noside aside.insp{display:none}
+aside.roster{border-right:1px solid var(--line2);display:flex;flex-direction:column;overflow:auto;padding:14px 10px;background:rgba(20,62,108,.35)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px;margin:0 0 4px;border-bottom:1px solid var(--line)}
+.brand b{font:600 20px/1 'Barlow Condensed',sans-serif;letter-spacing:.18em;display:block}
+.brand small{font-family:var(--mono);font-size:10px;color:var(--mute);letter-spacing:.1em}
+.lbl{font-family:var(--mono);font-size:10.5px;color:var(--mute);letter-spacing:.1em;padding:14px 8px 6px;display:flex;justify-content:space-between}
+.nav{display:flex;flex-direction:column;gap:1px}
+.item{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:5px 8px;border:1px solid transparent;border-radius:0;background:none;text-align:left}
+.item:hover{background:var(--cyan-s)}
+.item.on{border-color:var(--line2);background:rgba(255,255,255,.07)}
+.item .nm{font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .rl{font-size:12.5px;color:var(--mute);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .tx{flex:1}
+.item.paused{opacity:.5}
+.item.unread .nm::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-left:6px;vertical-align:middle}
+.ico{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--line2);color:var(--ink)}
+.badge{font-family:var(--mono);font-size:11.5px;color:#14365e;background:var(--amber);padding:0 6px;line-height:20px}
+.led{width:6px;height:6px;border-radius:50%;background:var(--ink);flex:none}
+.led.busy{background:var(--amber);animation:pulse .9s infinite alternate}
+.led.off{background:transparent;border:1px solid var(--mute)}
+@keyframes pulse{to{opacity:.3}}
+.hire{margin-top:6px;border:1px dashed var(--line2);color:var(--mute)}
+.foot{margin-top:auto;padding:14px 6px 0;font-size:12.5px;color:var(--mute)}
+.eng{display:flex;flex-direction:column;gap:4px;margin:6px 0 10px}
+.eng button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:none;min-height:42px;padding:4px 10px;text-align:left;font-size:13.5px}
+.eng button.on{border-color:var(--ink);background:rgba(255,255,255,.08)}
+.eng button[aria-disabled=true]{opacity:.55}
+.eng small{display:block;color:var(--mute);font-size:11.5px;line-height:1.25}
+main{display:flex;flex-direction:column;height:100%;overflow:hidden}
+header.top{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line2);min-height:64px;flex-wrap:wrap}
+header.top .tbox{border:1px solid var(--line2);padding:5px 12px 6px;display:flex;gap:10px;align-items:center}
+header.top h1{font:600 20px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.04em;margin:0}
+header.top .sp{flex:1}
+.btn{border:1px solid var(--ink);border-radius:0;min-height:40px;padding:0 14px;font-weight:600;background:var(--ink);color:#163f6c;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;letter-spacing:.02em}
+.btn.ghost{background:none;border-color:var(--line2);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--ink);background:rgba(255,255,255,.06)}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13.5px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn kbd{font-family:var(--mono);font-size:10.5px;color:var(--mute);border:1px solid var(--line);padding:0 4px}
+.feed{flex:1;overflow:auto;padding:22px clamp(16px,4vw,48px)}
+.msg{display:flex;gap:10px;margin:0 0 16px;max-width:760px}
+.msg .b{background:rgba(255,255,255,.05);border:1px solid var(--line);padding:10px 14px;overflow-wrap:anywhere;position:relative}
+.msg .who{font-weight:600;font-size:13.5px;margin-bottom:3px;display:flex;gap:8px;align-items:baseline}
+.msg.me{margin-left:auto;justify-content:flex-end}
+.msg.me .b{background:rgba(255,255,255,.12);border-color:var(--line2)}
+.msg.me .fr{font-family:var(--mono);font-size:10.5px;color:var(--amber);margin-bottom:3px;letter-spacing:.06em}
+.msg.sys{max-width:none;justify-content:center}
+.msg.sys .b{background:none;border:0;padding:0;font-family:var(--mono);font-size:11px;color:var(--mute);letter-spacing:.06em;display:flex;align-items:center;gap:10px;width:100%}
+.msg.sys .b::before,.msg.sys .b::after{content:"";flex:1;border-top:1px dashed var(--line)}
+.msg.sys.err .b{color:var(--amber)}
+.b p{margin:0 0 8px}.b p:last-child{margin:0}.b ul{margin:4px 0 8px;padding-left:20px}.b code{font-family:var(--mono);font-size:13px;color:var(--amber)}
+.card{border:1px solid var(--ink);padding:12px 14px;margin:4px 0 16px 42px;max-width:520px;background:rgba(255,255,255,.06);display:flex;gap:12px;align-items:center;text-align:left;width:calc(100% - 42px)}
+.bottom{display:flex;border-top:1px solid var(--line2)}
+.compose{flex:1;padding:12px clamp(16px,3vw,36px) 12px;position:relative}
+.compose form{display:flex;gap:8px;align-items:flex-end;max-width:820px}
+.compose textarea{flex:1;resize:none;font-size:16px;border:1px solid var(--line2);border-radius:0;padding:10px 12px;background:rgba(10,40,75,.35);min-height:46px;max-height:180px}
+.compose textarea::placeholder{color:var(--mute)}
+.compose .at{width:46px;padding:0;justify-content:center;font-family:var(--mono);font-size:16px}
+.hint{margin-top:6px}
+.tblock{width:290px;flex:none;margin-left:auto;border-left:1px solid var(--line2);display:grid;grid-template-columns:1fr 1fr;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase}
+.tblock>div{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:4px 8px;line-height:1.3}
+.tblock>div:nth-child(2n){border-right:0}
+.tblock b{display:block;color:var(--ink);font:600 13px/1.2 'Barlow Condensed',sans-serif;letter-spacing:.06em}
+.tblock .wide{grid-column:1/-1;border-right:0}
+.tblock .wide b{font-size:17px;letter-spacing:.2em}
+.menu{position:absolute;bottom:100%;left:clamp(16px,3vw,36px);background:#1b4a7d;border:1px solid var(--line2);padding:6px;min-width:260px;max-height:300px;overflow:auto;z-index:4}
+.menu button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:6px 8px;text-align:left;min-height:42px}
+.menu button:hover{background:var(--cyan-s)}
+.empty{max-width:720px;margin:3vh auto 0}
+.empty h2{font:600 clamp(34px,5vw,52px)/1.02 'Barlow Condensed',sans-serif;letter-spacing:.01em;margin:8px 0 12px;text-wrap:balance}
+.empty h2 em{font-style:normal;color:var(--amber)}
+.empty p{color:var(--mute);margin:0 0 20px;max-width:60ch}
+.dim{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--mute);margin:22px 0 10px;text-transform:uppercase}
+.dim::before,.dim::after{content:"";flex:1;height:9px;border-top:1px solid var(--line2);margin-top:9px;border-left:1px solid var(--line2);border-right:1px solid var(--line2)}
+.dim::before{flex:0 0 18px}
+.sugg{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:8px}
+.sugg button,.sugg .ib{border:1px solid var(--line2);background:rgba(255,255,255,.04);padding:12px;text-align:left;min-height:64px;display:flex;gap:10px;align-items:flex-start}
+.sugg div.ib{display:block}
+.sugg button:hover{border-color:var(--ink);background:rgba(255,255,255,.08)}
+.sugg b{display:block;font-weight:600}.sugg small{color:var(--mute);font-size:12.5px;line-height:1.3;display:block}
+aside.insp{border-left:1px solid var(--line2);overflow:auto;padding:18px;background:rgba(20,62,108,.35)}
+.pc h2{font:600 26px/1.05 'Barlow Condensed',sans-serif;letter-spacing:.03em;margin:10px 0 0}
+.pc h3{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--mute);font-weight:500;margin:18px 0 6px;border-top:1px solid var(--line);padding-top:10px}
+.pc ul{margin:0;padding-left:18px}.pc li{margin:2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);padding:1px 7px}
+.mem li{display:flex;gap:6px;align-items:flex-start;list-style:none;margin-left:-18px}
+.mem li span{flex:1}
+.x{border:0;background:none;color:var(--mute);min-width:30px;min-height:30px}
+.x:hover{background:var(--cyan-s);color:var(--ink)}
+.danger{color:#ffc2b8!important;border-color:rgba(255,194,184,.6)!important}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.ed label,.gate label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--mute);margin:12px 0 4px}
+.ed input,.ed textarea,.ed select,.ib input,.srch input,.gate input{width:100%;font-size:16px;border:1px solid var(--line2);border-radius:0;padding:8px 10px;background:rgba(10,40,75,.4)}
+.ed select option{background:#1d4f85}
+.ed textarea{resize:vertical;min-height:70px}
+.wrap{max-width:920px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line2);background:none;min-height:34px;padding:0 12px;font-size:13.5px}
+.tabs button.on{background:var(--ink);color:#163f6c;border-color:var(--ink)}
+.ib{border:1px solid var(--line2);padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.04)}
+.ib .hd{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.ib textarea{width:100%;font-size:15px;background:rgba(10,40,75,.4);border:1px solid var(--line);padding:10px 12px;margin:0 0 10px;resize:vertical;min-height:120px}
+.ib .row{display:flex;gap:8px;flex-wrap:wrap}
+.ib .row input{flex:1;min-width:180px;width:auto}
+.pending{color:var(--amber)}
+.banner{background:var(--amber-s);border-bottom:1px solid rgba(255,217,138,.5);font-size:13.5px;padding:8px 20px;color:#fff0cf}
+.sheet{border:1px solid var(--line2);position:relative}
+.sheet .cap{display:flex;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line)}
+.fig{position:relative;height:min(62vh,520px);min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.node{cursor:pointer}.node:focus{outline:none}.node:focus-visible circle.ring{stroke:var(--amber)}
+.log article{display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.log time{font-family:var(--mono);font-size:11px;color:var(--mute);text-align:right;white-space:nowrap}
+.dlg{position:fixed;inset:0;background:rgba(8,26,48,.55);display:grid;place-items:start center;padding-top:12vh;z-index:20}
+.srch{width:min(620px,92vw);background:#1b4a7d;border:1px solid var(--line2);padding:12px}
+.srch .res{max-height:50vh;overflow:auto;margin-top:8px}
+.srch .res button{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px;align-items:flex-start}
+.srch .res button:hover,.srch .res button.sel{background:var(--cyan-s)}
+.gate{position:fixed;inset:10px;display:grid;place-items:center;z-index:30;padding:16px}
+.gate form{width:min(520px,100%);border:1.5px solid var(--line2);padding:22px;background:rgba(22,66,114,.85);position:relative}
+.gate form::after{content:"";position:absolute;inset:4px;border:1px solid var(--line);pointer-events:none}
+.gate p{color:var(--mute);font-size:14px}
+.gate ol{color:var(--mute);font-size:14px;padding-left:20px}
+.only-md{display:none}
+@media(max-width:1180px){.tblock{display:none}}
+@media(max-width:1560px){.app:not(.noside) .tblock{display:none}}
+@media(max-width:1080px){.app,.app.noside{grid-template-columns:230px minmax(0,1fr)}aside.insp{position:fixed;right:0;top:0;bottom:0;width:min(340px,92vw);z-index:5;background:#1b4a7d;box-shadow:-10px 0 30px rgba(0,0,0,.35);transform:translateX(105%);transition:transform .2s}aside.insp.open{transform:none}.only-md{display:inline-flex}}
+@media(max-width:700px){.frame{inset:4px;padding:3px}.app,.app.noside{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+aside.roster{flex-direction:row;align-items:center;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--line2);gap:4px}
+aside.roster .nav,.brand{flex:none;flex-direction:row;gap:4px;border:0;margin:0}.lbl,.foot,.item .tx .rl,.brand span{display:none}.brand{padding:0 4px}
+.item{width:auto;flex:none}.item .nm{max-width:86px}header.top{padding:8px 12px}.log article{grid-template-columns:30px minmax(0,1fr) auto}.log article .ax{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+</head>
+<body>
+<div class="frame"><div class="app" id="app">
+<aside class="roster" aria-label="Your team">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x=".5" y=".5" width="33" height="33" fill="none" stroke="#ffffff" stroke-opacity=".6"/><path d="M17 7 26 27H8Z" fill="none" stroke="#ffffff" stroke-width="1.6"/><path d="M12 20h10" stroke="#ffd98a" stroke-width="1.6"/><circle cx="17" cy="7" r="2" fill="#ffffff"/></svg><span><b>AXIOM</b><small>TEAMMATE WORKSPACE</small></span></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="lbl"><span>TEAMMATES</span><span id="count"></span></div>
+  <nav class="nav" id="team"></nav>
+  <div class="foot" id="foot">Connecting…</div>
+</aside>
+<main>
+  <div class="banner" id="banner" hidden></div>
+  <header class="top" id="top"></header>
+  <div class="feed" id="feed" aria-live="polite"></div>
+  <div class="bottom"><div class="compose" id="compose">
+    <div class="menu" id="menu" hidden></div>
+    <form id="form"><button type="button" class="btn ghost at" id="atb" aria-label="Message a teammate directly" title="Message a teammate directly">@</button><textarea id="ta" rows="1" aria-label="Message"></textarea><button class="btn" id="send" type="submit">Send</button></form>
+    <div class="hint mono" id="hint"></div>
+  </div><div class="tblock" aria-hidden="true"><div class="wide">PROJECT<b>AXIOM · TEAMMATES</b></div><div>SHEET<b id="tb-sheet">A-00</b></div><div>SCALE<b>1 : 1</b></div><div>DRAWN BY<b>ATLAS</b></div><div>DATE<b id="tb-date"></b></div><div>RUNS ON<b id="tb-eng">CLAUDE</b></div><div>REV<b id="tb-rev">00</b></div></div></div>
+</main>
+<aside class="insp" id="side" aria-label="Inspector"></aside>
+</div></div>
+<div class="gate" id="gate" hidden><form id="gateform"><div class="mono">AXIOM / SHEET 00 / SIGN IN</div><h2 style="font:600 30px/1.05 'Barlow Condensed',sans-serif;letter-spacing:.04em;margin:8px 0 6px">Open your team</h2>
+<p>Your team lives in a private GitHub repo. This device needs a GitHub token that can reach only that repo. Your Claude token stays in the repo's secrets and never comes to this page.</p>
+<label for="g-repo">PRIVATE REPO (OWNER/NAME)</label><input id="g-repo" required autocomplete="off" spellcheck="false">
+<label for="g-tok">FINE-GRAINED GITHUB TOKEN</label><input id="g-tok" type="password" required autocomplete="off">
+<div class="mono" id="g-err" role="alert" style="color:var(--amber);margin-top:10px;text-transform:none"></div>
+<div class="acts"><button class="btn" type="submit">Open AXIOM</button><a class="btn ghost" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a token</a></div>
+<ol><li>Repository access: only your AXIOM repo.</li><li>Permissions: Contents read and write, Actions read and write.</li><li>The token is kept in this browser only. Sign out from the sidebar to remove it.</li></ol></form></div>
+<div class="dlg" id="dlg" hidden><div class="srch" role="dialog" aria-label="Search"><input id="q" placeholder="Search teammates, messages, drafts…" aria-label="Search"><div class="res" id="res"></div><div class="mono" style="margin-top:8px">ENTER TO OPEN · ESC TO CLOSE</div></div></div>
+<script>window.AXIOM_GITHUB={repo:'benwilliamsprof-sudo/axiom'};</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const HUES=['#ffffff','#ffe08a','#a8e6ff','#ffb3a7','#c9b8ff','#b5f2c8','#ffc6e5','#e6f59a'];
+const LOCAL=window.CREW_LOCAL||null;
+const LEAD='Atlas';
+const ENGINES={claude:{label:'Claude',sub:'Your Claude plan, through Claude Code',fix:'In Terminal, run: claude  (then sign in with your Claude account)'},
+               codex:{label:'ChatGPT',sub:'Your ChatGPT plan, through Codex',fix:'In Terminal, run: codex login  (then choose Sign in with ChatGPT)'}};
+const S={tms:[],inbox:[],log:[],msgs:{},view:'home',busy:{},unread:{},sample:null,engines:{},settings:{id:'app',engine:'claude'},inTab:'pending',logTab:'all',edit:false,sel:null};
+let db=null,uidUser=null,localData=null;
+
+/* ---------- storage: the Mac app's server, private claude.ai db, or this browser ---------- */
+async function api(path,body,method){
+  const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'content-type':'application/json','x-crew-token':LOCAL.token},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||('Error '+r.status)),{code:j.code});return j;
+}
+const LS={get(k){try{return JSON.parse(localStorage.getItem('crew:'+k)||'{}')}catch(e){return{}}},set(k,v){try{localStorage.setItem('crew:'+k,JSON.stringify(v))}catch(e){}}};
+const col=c=>db.collection('data/users/'+uidUser+'/lists/'+c);
+async function list(c){
+  if(localData)return Object.values(localData[c]||{});
+  if(db){try{const s=await col(c).get();return s.docs.map(d=>({...d.data()}))}catch(e){console.warn(e)}}
+  return Object.values(LS.get(c));
+}
+async function put(c,o){
+  if(localData){(localData[c]||(localData[c]={}))[o.id]=o;if(GHM){ghQueue(c,{doc:JSON.parse(JSON.stringify(o))});return}try{await api('/api/doc',{col:c,doc:o},'PUT')}catch(e){console.warn(e)}return}
+  if(db){try{await col(c).doc(o.id).set(JSON.parse(JSON.stringify(o)));return}catch(e){console.warn(e)}}
+  const m=LS.get(c);m[o.id]=o;LS.set(c,m);
+}
+async function del(c,id){
+  if(localData){if(localData[c])delete localData[c][id];if(GHM){ghQueue(c,{del:id});return}try{await api('/api/doc',{col:c,id},'DELETE')}catch(e){console.warn(e)}return}
+  if(db){try{await col(c).doc(id).delete();return}catch(e){console.warn(e)}}
+  const m=LS.get(c);delete m[id];LS.set(c,m);
+}
+async function dropCol(c){if(localData){if(GHM){localData[c]={};ghQueue(c,{drop:1});return}delete localData[c];try{await api('/api/col',{col:c},'DELETE')}catch(e){}return}for(const m of await list(c))await del(c,m.id)}
+const byTs=(a,b)=>a.ts-b.ts;
+/* ---------- GitHub mode: your private repo is the database; GitHub Actions runs Claude on your plan ---------- */
+const GHM=!LOCAL&&!!window.AXIOM_GITHUB;
+const GHAPI=window.AXIOM_API||'https://api.github.com';
+let GH=null;try{GH=JSON.parse(localStorage.getItem('axiom:gh')||'null')}catch(_){}
+const ghSha={},ghPend={};let ghDirSig='',ghChain=Promise.resolve(),ghTimer=null,ghKickT=null,ghKickAt=0,ghWatching=false,ghRunState='',ghRunUrl='';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const R=()=>'/repos/'+GH.repo;
+async function gh(path,opt={}){
+  const r=await fetch(GHAPI+path,{method:opt.method||'GET',cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+GH.token,...(opt.body?{'Content-Type':'application/json'}:{})},body:opt.body?JSON.stringify(opt.body):undefined});
+  if(r.status===204)return{};
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.message||('GitHub error '+r.status)),{status:r.status});
+  return j;
+}
+const b64e=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=0x8000)o+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(o)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(String(s||'').replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function ghGetFile(col){
+  let f;try{f=await gh(`${R()}/contents/data/${encodeURIComponent(col)}.json?ref=main`)}catch(e){if(e.status===404){delete ghSha[col];return{}}throw e}
+  const txt=f.content||!f.size?b64d(f.content):b64d((await gh(`${R()}/git/blobs/${f.sha}`)).content);
+  ghSha[col]=f.sha;try{return JSON.parse(txt||'{}')||{}}catch(_){return{}}
+}
+function ghApply(col){for(const op of ghPend[col]||[]){if(op.drop){localData[col]={};continue}const m=localData[col]||(localData[col]={});if(op.del)delete m[op.del];else m[op.doc.id]=op.doc}}
+async function ghPull(){
+  const ls=await gh(`${R()}/contents/data?ref=main`);
+  const files=(Array.isArray(ls)?ls:[]).filter(f=>f.type==='file'&&f.name.endsWith('.json'));
+  const sig=files.map(f=>f.name+':'+f.sha).join();if(sig===ghDirSig)return false;
+  const seen=new Set();
+  await Promise.all(files.map(async f=>{const c=f.name.slice(0,-5);seen.add(c);if(ghSha[c]===f.sha&&localData[c])return;localData[c]=await ghGetFile(c);ghApply(c)}));
+  for(const c of Object.keys(localData))if(!seen.has(c)&&!(ghPend[c]||[]).length)delete localData[c];
+  ghDirSig=sig;return true;
+}
+function ghQueue(col,op){(ghPend[col]||(ghPend[col]=[])).push(op);clearTimeout(ghTimer);ghTimer=setTimeout(ghFlush,300)}
+function ghFlush(){
+  clearTimeout(ghTimer);
+  ghChain=ghChain.then(async()=>{for(const col of Object.keys(ghPend)){const ops=ghPend[col];if(!ops.length)continue;const n=ops.length;
+    for(let tryN=0;;tryN++){
+      try{const body={message:`AXIOM: update ${col}`,content:b64e(JSON.stringify(localData[col]||{},null,1)+'\n'),branch:'main'};if(ghSha[col])body.sha=ghSha[col];
+        const r=await gh(`${R()}/contents/data/${encodeURIComponent(col)}.json`,{method:'PUT',body});ghSha[col]=r.content&&r.content.sha;ops.splice(0,n);break}
+      catch(e){if((e.status===409||e.status===422)&&tryN<5){localData[col]=await ghGetFile(col);ghApply(col);await sleep(300*(tryN+1));continue}
+        console.warn(e);flash('Could not save to GitHub: '+e.message);break}
+    }}}).catch(e=>console.warn(e));
+  return ghChain;
+}
+function needsReply(key){const l=(S.msgs[key]||[]).filter(m=>m.who==='me'||m.who==='bot'||(m.who==='sys'&&m.err));return l.length>0&&l[l.length-1].who==='me'}
+const waiting=()=>['home',...S.tms.filter(t=>!t.paused).map(t=>t.id)].filter(needsReply);
+function syncState(){
+  S.tms=Object.values(localData.teammates||{});S.inbox=Object.values(localData.inbox||{});S.log=Object.values(localData.log||{}).sort(byTs);
+  const old=S.msgs;S.msgs={};
+  for(const k of['home',...S.tms.map(t=>t.id)]){S.msgs[k]=Object.values(localData['m-'+k]||{}).sort(byTs);const o=old[k]||[],nw=S.msgs[k];if(S.view!==k&&nw.length>o.length&&nw[nw.length-1].who!=='me')S.unread[k]=true}
+  const st=(localData.settings||{}).app;if(st)S.settings={...S.settings,...st};
+  if(localData.recommended)TEMPLATES=Object.values(localData.recommended).sort((a,b)=>(a.order??0)-(b.order??0));
+}
+async function ghRefresh(){if(!(await ghPull()))return false;syncState();return true}
+function quietRender(){const a=document.activeElement;if(S.edit||(a&&a.closest&&a.closest('#feed,#side')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){renderNav();return}render()}
+function ghKick(){clearTimeout(ghKickT);ghKickT=setTimeout(async()=>{
+  try{await ghFlush();ghKickAt=Date.now();ghRunState='queued';await gh(`${R()}/actions/workflows/axiom.yml/dispatches`,{method:'POST',body:{ref:'main'}})}
+  catch(e){for(const k of waiting())await addMsg(k,'sys','Could not start your team on GitHub: '+e.message,{err:true});quietRender();return}
+  ghWatch()},600)}
+async function ghWatch(){
+  if(ghWatching)return;ghWatching=true;const t0=Date.now();let kicks=0;
+  const tick=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);for(const k in S.busy)if(S.busy[k]){live[k]=(ghRunState==='queued'||ghRunState==='waiting'||ghRunState==='pending'?'Waiting for a GitHub runner… ':'Working on GitHub with your Claude plan… ')+s+'s';showLive(k)}},1000);
+  try{
+    for(;;){
+      const w=waiting();let changed=false;
+      for(const k of Object.keys(S.busy))if(S.busy[k]&&!w.includes(k)){S.busy[k]=false;delete live[k];changed=true}
+      for(const k of w)if(!S.busy[k]){S.busy[k]=true;live[k]=live[k]||'Queued on GitHub…';changed=true}
+      if(changed)quietRender();
+      if(!w.length)break;
+      if(Date.now()-t0>12*60e3){for(const k of w)await addMsg(k,'sys','No reply after 12 minutes. Open Actions in your GitHub repo to see what happened, then send again.',{err:true});continue}
+      await sleep(5000);
+      let ch=false;try{ch=await ghRefresh()}catch(e){console.warn(e)}
+      if(ch){quietRender();continue}
+      try{const r=((await gh(`${R()}/actions/workflows/axiom.yml/runs?per_page=1`)).workflow_runs||[])[0];
+        if(r&&Date.parse(r.created_at)>=ghKickAt-15e3){ghRunState=r.status;ghRunUrl=r.html_url;
+          if(r.status==='completed'){await sleep(2500);try{if(await ghRefresh()){quietRender();continue}}catch(_){}
+            const still=waiting();if(!still.length)continue;
+            if(r.conclusion==='success'&&kicks<2){kicks++;ghKick();ghKickAt=Date.now();continue}
+            for(const k of still)await addMsg(k,'sys',`The GitHub run ${r.conclusion==='success'?'finished without answering':'failed'}. Open it to see why: ${r.html_url}`,{err:true});
+          }}}catch(e){console.warn(e)}
+    }
+  }finally{clearInterval(tick);ghWatching=false;for(const k in S.busy){S.busy[k]=false;delete live[k]}quietRender()}
+}
+function showGate(err){
+  $('#app').style.visibility='hidden';$('#gate').hidden=false;
+  $('#g-repo').value=(GH&&GH.repo)||(window.AXIOM_GITHUB&&window.AXIOM_GITHUB.repo)||'';$('#g-err').textContent=err||'';
+  ($('#g-repo').value?$('#g-tok'):$('#g-repo')).focus();
+}
+async function gateSubmit(){
+  const repo=$('#g-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,''),token=$('#g-tok').value.trim();
+  $('#g-err').textContent='Checking…';GH={repo,token};
+  try{const j=await gh('/repos/'+repo);if(j.permissions&&!j.permissions.push)throw new Error('This token can read the repo but not save to it. Give it Contents: Read and write.');
+    if(!j.private)throw new Error('That repo is public. AXIOM only runs on a private repo, so your data stays yours.');
+    await gh(`${R()}/actions/workflows/axiom.yml`);
+  }catch(e){GH=null;$('#g-err').textContent=e.status===401?'GitHub refused that token. Check it was copied in full.':e.status===404?'Can\'t find that repo with this token. Check the name, and that the token has access to it.':e.message;return}
+  try{localStorage.setItem('axiom:gh',JSON.stringify(GH))}catch(_){}
+  location.reload();
+}
+
+async function msgs(key){if(!S.msgs[key])S.msgs[key]=(await list('m-'+key)).sort(byTs);return S.msgs[key]}
+async function addMsg(key,who,text,extra){const m={id:uid(),who,text,ts:Date.now(),...extra};(await msgs(key)).push(m);await put('m-'+key,m);if(S.view!==key&&who!=='me')S.unread[key]=true;return m}
+async function logIt(tm,action,detail,status='done'){const e={id:uid(),tm,action,detail:String(detail||'').slice(0,240),status,ts:Date.now()};S.log.push(e);if(S.log.length>400){const old=S.log.shift();del('log',old.id)}await put('log',e);if(S.view==='log')renderLog()}
+const tmById=id=>S.tms.find(t=>t.id===id);
+const tmByName=n=>S.tms.find(t=>t.name.toLowerCase()===String(n||'').toLowerCase().trim());
+const saveSettings=()=>put('settings',S.settings);
+const callsign=t=>(t.name||'').replace(/[^a-z]/gi,'').toUpperCase().slice(0,4)+'-'+String((t.hue??0)+1).padStart(2,'0');
+
+/* ---------- recommended teammates: loaded from data/recommended.json in your private repo ---------- */
+let TEMPLATES=[];
+/* ---------- small renderers ---------- */
+function avatar(t,size=32){const c=HUES[(t.hue??0)%HUES.length];const i=esc((t.name||'?')[0].toUpperCase());
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true" style="flex:none"><circle cx="20" cy="20" r="18.5" fill="rgba(29,79,133,.9)" stroke="${c}" stroke-width="1.5"/><circle cx="20" cy="20" r="14" fill="none" stroke="${c}" stroke-opacity=".3" stroke-dasharray="2 3"/><text x="20" y="25.5" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" font-size="15" fill="${c}">${i}</text></svg>`}
+const leadAv=(s=32)=>`<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true" style="flex:none"><rect x="1" y="1" width="38" height="38" rx="3" fill="rgba(29,79,133,.9)" stroke="#ffffff" stroke-width="1.5"/><path d="M20 9 30 30H10Z" fill="none" stroke="#ffffff" stroke-width="1.8"/><path d="M14.5 23h11" stroke="#ffd98a" stroke-width="1.8"/></svg>`;
+const icon={inbox:'<path d="M3 13h5l2 3h4l2-3h5v6H3zM5 5h14l2 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',map:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="4" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="20" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="21" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 6.5 9.8 10M18.5 6.5 14.2 10M12 15v4" stroke="currentColor" stroke-width="1.4"/>',log:'<path d="M5 4v16M5 6h14M5 12h10M5 18h12" stroke="currentColor" stroke-width="1.6" fill="none"/>',plus:'<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6"/>'};
+const svgI=k=>`<span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg></span>`;
+function md(t){
+  const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/^#{1,4}\s+(.*)$/gm,'<b>$1</b>').split('\n');let out='',inL=false,para=[];
+  const flush=()=>{if(para.length){out+='<p>'+para.join('<br>')+'</p>';para=[]}};
+  for(const l of lines){const m=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if(m){flush();if(!inL){out+='<ul>';inL=true}out+='<li>'+m[1]+'</li>'}
+    else{if(inL){out+='</ul>';inL=false}if(l.trim())para.push(l);else flush()}}
+  flush();if(inL)out+='</ul>';return out||'<p>…</p>';
+}
+const tm_=ts=>new Date(ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const day_=ts=>new Date(ts).toLocaleDateString([], {month:'short',day:'numeric'});
+const engOf=t=>LOCAL?((t&&t.engine)||S.settings.engine):'claude-web';
+const engineLabel=e=>ENGINES[e]?ENGINES[e].label:'Claude';
+const ready=()=>!!(S.sample||LOCAL||(GHM&&GH&&localData));
+function flash(msg){const b=$('#banner');b.hidden=false;b.textContent=msg;clearTimeout(flash.t);flash.t=setTimeout(()=>{b.hidden=true},7000)}
+
+/* ---------- layout ---------- */
+function renderNav(){
+  const pend=S.inbox.filter(i=>i.state==='pending').length;
+  const nv=(v,ic,nm,rl,extra='')=>`<button class="item ${S.view===v?'on':''} ${S.unread[v]?'unread':''}" data-v="${v}">${ic}<span class="tx"><div class="nm">${nm}</div><div class="rl">${rl}</div></span>${extra}</button>`;
+  $('#nav').innerHTML=nv('home',leadAv(30),LEAD,'Lead agent · hires teammates',S.busy.home?'<span class="led busy"></span>':'')+
+    nv('inbox',svgI('inbox'),'Approvals','Drafts waiting on you',pend?`<span class="badge">${pend}</span>`:'')+
+    nv('map',svgI('map'),'Blueprint','How your team connects')+
+    nv('log',svgI('log'),'Activity','Every hire, handoff and draft');
+  $('#count').textContent=String(S.tms.filter(t=>!t.paused).length).padStart(2,'0')+' / '+String(S.tms.length).padStart(2,'0');
+  $('#team').innerHTML=[...S.tms].sort((a,b)=>a.created-b.created).map(t=>`<button class="item ${S.view===t.id?'on':''} ${S.unread[t.id]?'unread':''} ${t.paused?'paused':''}" data-v="${esc(t.id)}">${avatar(t,30)}<span class="tx"><div class="nm">${esc(t.name)}</div><div class="rl">${esc(t.role)}</div></span><span class="led ${S.busy[t.id]?'busy':t.paused?'off':''}" title="${S.busy[t.id]?'Working':t.paused?'Paused':'On duty'}"></span></button>`).join('')+
+  `<button class="item hire" data-hire="1">${svgI('plus')}<span class="tx"><div class="nm">Hire a teammate</div></span></button>`;
+  renderFoot();
+}
+function renderFoot(){
+  const k=`<button class="btn ghost sm" data-search="1" style="width:100%;justify-content:space-between;margin-bottom:10px">Search <kbd>⌘K</kbd></button>`;
+  if(GHM){$('#foot').innerHTML=k+`<div class="mono">RUNS ON</div><div>Your Claude plan, through GitHub Actions in your private repo <b>${esc(GH?GH.repo:'')}</b>. Replies take about a minute.</div><button class="btn ghost sm" data-signout="1" style="margin-top:10px;width:100%">Sign out on this device</button>`;return}
+  if(!LOCAL){$('#foot').innerHTML=k+`<div>Runs on your Claude plan. ${db?'Saved privately to your account.':'Saved in this browser only.'}</div>`;return}
+  $('#foot').innerHTML=k+`<div class="mono">DEFAULT BRAIN</div><div class="eng">${Object.entries(ENGINES).map(([key,e])=>{const st=S.engines[key]||{};
+    return `<button data-eng="${key}" class="${S.settings.engine===key?'on':''}" aria-disabled="${st.ok?'false':'true'}" title="${esc(st.ok?e.sub:e.fix)}"><span class="led ${st.ok?'':'off'}"></span><span><b>${e.label}</b><small>${esc(st.ok?e.sub:(st.detail||'Not set up'))}</small></span></button>`}).join('')}</div><div>Saved on this Mac.</div>`;
+}
+function renderTB(v,t){const s=$('#tb-sheet');if(!s)return;s.textContent=t?callsign(t):({home:'A-00 LEAD',inbox:'B-01 APPROVALS',map:'C-01 TOPOLOGY',log:'D-01 ACTIVITY'}[v]||'A-00');
+  $('#tb-date').textContent=new Date().toLocaleDateString([], {month:'short',day:'2-digit',year:'numeric'}).toUpperCase();$('#tb-eng').textContent=GHM?'CLAUDE · GITHUB':LOCAL?engineLabel(engOf(t)).toUpperCase():'CLAUDE';$('#tb-rev').textContent=String(S.tms.length).padStart(2,'0')+'.'+String(S.log.length%100).padStart(2,'0')}
+async function render(){
+  renderNav();const v=S.view,t=tmById(v);renderTB(v,t);
+  const withSide=!!t||(v==='map'&&S.sel&&tmById(S.sel));
+  $('#app').classList.toggle('noside',!withSide);$('#side').classList.remove('open');
+  $('#compose').hidden=!(v==='home'||t);$('#menu').hidden=true;delete S.unread[v];
+  if(v==='inbox'){$('#top').innerHTML=`<div><div class="mono">WORKSPACE / APPROVALS</div><h1>Nothing leaves without your OK</h1></div>`;renderInbox();return}
+  if(v==='map'){$('#top').innerHTML=`<div><div class="mono">WORKSPACE / BLUEPRINT</div><h1>Team topology</h1></div><span class="sp"></span><button class="btn ghost sm" data-hire="1">Hire</button>`;renderMap();if(withSide)renderSide(tmById(S.sel));return}
+  if(v==='log'){$('#top').innerHTML=`<div><div class="mono">WORKSPACE / ACTIVITY</div><h1>Every handoff, nothing hidden</h1></div>`;renderLog();return}
+  if(t){
+    $('#top').innerHTML=`${avatar(t,38)}<div><div class="mono">${esc(callsign(t))} · ${S.busy[t.id]?'<span class="pending">WORKING</span>':t.paused?'PAUSED':'ON DUTY'}${LOCAL?' · '+esc(engineLabel(engOf(t)).toUpperCase()):''}</div><h1>${esc(t.name)}, ${esc(t.role)}</h1></div><span class="sp"></span><button class="btn ghost sm" id="shift" ${S.busy[t.id]||!ready()||t.paused?'disabled':''}>Check in</button><button class="btn ghost sm only-md" id="prof">Profile</button>`;
+    $('#ta').placeholder=t.paused?`${t.name} is paused. Resume them in their profile.`:`Message ${t.name}…`;$('#hint').textContent=GHM?`${t.name.toUpperCase()} REMEMBERS WHAT YOU TELL THEM · REPLIES TAKE ABOUT A MINUTE`:`${t.name.toUpperCase()} REMEMBERS WHAT YOU TELL THEM · ENTER TO SEND`;
+    $('#ta').disabled=!!t.paused;$('#atb').hidden=true;
+    renderSide(t);
+  }else{
+    $('#top').innerHTML=`${leadAv(38)}<div><div class="mono">LEAD AGENT · ${String(S.tms.length).padStart(2,'0')} ON THE TEAM</div><h1>${LEAD}</h1></div><span class="sp"></span>${S.tms.length?`<button class="btn ghost sm" id="standup" ${!ready()||Object.values(S.busy).some(Boolean)?'disabled':''}>Team stand-up</button>`:''}`;
+    $('#ta').placeholder=`Tell ${LEAD} what you need handled…   (or @name to message a teammate)`;$('#hint').textContent=`${LEAD.toUpperCase()} HIRES TEAMMATES WHO OWN THE WORK · NEVER ONE-OFF TASKS OR TIMERS`;
+    $('#ta').disabled=false;$('#atb').hidden=!S.tms.length;$('#side').innerHTML='';
+  }
+  $('#send').disabled=!ready();
+  await renderFeed();
+}
+async function renderFeed(){
+  const v=S.view,t=tmById(v),list_=await msgs(v);if(S.view!==v)return;const f=$('#feed');
+  if(!list_.length&&!t&&!S.busy[v]){
+    f.innerHTML=`<div class="empty"><div class="mono">∞ / COLLECTIVE INTELLIGENCE</div><h2>One request.<br><em>A teammate who owns it.</em></h2><p>Tell ${LEAD} what you want handled. Instead of running it once or putting it on a timer, ${LEAD} hires a named teammate who owns it, remembers your preferences, checks in, and brings drafts to you for approval.</p>
+    <div class="dim"><span>RECOMMENDED FOR YOU · FROM YOUR BRAIN FOLDER</span></div>${rec().length>1?`<div style="display:flex;justify-content:flex-end;margin:-4px 0 10px"><button class="btn ghost sm" data-hireall="1">Hire all ${rec().length}</button></div>`:''}<div class="sugg">${recCards()}</div></div>`;return;
+  }
+  if(!list_.length&&t&&!S.busy[v]){f.innerHTML=`<div class="empty"><div class="mono">${esc(callsign(t))}</div><h2>${esc(t.name)} is ready.</h2><p>${esc(t.job)}</p></div>`;return}
+  f.innerHTML=list_.map(m=>{
+    if(m.who==='sys')return `<div class="msg sys${m.err?' err':''}"><div class="b">${esc(m.text.toUpperCase())} · ${tm_(m.ts)}</div></div>`;
+    if(m.who==='me')return `<div class="msg me"><div class="b">${m.from?`<div class="fr">FROM ${esc(m.from.toUpperCase())}</div>`:''}${md(m.text)}</div></div>`;
+    if(m.who==='hire'){const h=tmById(m.tm);return h?`<button class="card" data-v="${esc(h.id)}">${avatar(h,42)}<span><div class="mono" style="color:var(--cyan)">NEW TEAMMATE · ${esc(callsign(h))}</div><b>${esc(h.name)}</b>, ${esc(h.role)}<div style="font-size:13.5px;color:var(--mute)">Open their desk →</div></span></button>`:`<div class="msg sys"><div class="b">A TEAMMATE WAS RETIRED</div></div>`}
+    return `<div class="msg">${t?avatar(t):leadAv()}<div><div class="who">${t?esc(t.name):LEAD}<span class="mono">${tm_(m.ts)}</span></div><div class="b">${md(m.text)}</div></div></div>`;
+  }).join('');
+  if(S.busy[v])f.insertAdjacentHTML('beforeend',liveHTML(v));
+  f.scrollTop=f.scrollHeight;
+}
+function rec(){return TEMPLATES.map((x,i)=>({...x,i})).filter(x=>!tmByName(x.name)&&!(S.settings.dismissed||[]).includes(x.name))}
+function recCards(){return rec().map(x=>`<button data-tpl="${x.i}">${avatar({name:x.name,hue:x.i},32)}<span><b>${esc(x.name)}, ${esc(x.role)}</b><small>${esc(x.why)}</small></span></button>`).join('')}
+const live={};
+function liveHTML(key){const t=tmById(key);return `<div class="msg">${t?avatar(t):leadAv()}<div><div class="who">${t?esc(t.name):LEAD}<span class="mono pending">WORKING</span></div><div class="b" id="liveb">${md(live[key]||'Thinking…')}</div></div></div>`}
+function showLive(key){if(S.view!==key)return;const b=$('#liveb');if(b){b.innerHTML=md(live[key]||'Thinking…');const f=$('#feed');f.scrollTop=f.scrollHeight}else renderFeed()}
+function renderSide(t){
+  if(!t){$('#side').innerHTML='';return}
+  if(renderSide.last!==t.id){$('#side').scrollTop=0;renderSide.last=t.id}
+  const li=a=>a&&a.length?'<ul>'+a.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<div style="color:var(--mute)">None yet</div>';
+  const ch=a=>a&&a.length?'<div class="chips">'+a.map(x=>`<span class="chip">${esc(x)}</span>`).join('')+'</div>':'<div style="color:var(--mute)">None</div>';
+  if(S.edit){
+    $('#side').innerHTML=`<form class="pc ed" id="edform"><div class="mono">CONFIGURE / ${esc(callsign(t))}</div>
+    <label for="e-name">NAME</label><input id="e-name" value="${esc(t.name)}" maxlength="40" required>
+    <label for="e-role">ROLE</label><input id="e-role" value="${esc(t.role)}" maxlength="80">
+    <label for="e-job">OWNS</label><textarea id="e-job">${esc(t.job)}</textarea>
+    <label for="e-duties">STANDING DUTIES, ONE PER LINE</label><textarea id="e-duties" rows="5">${esc((t.duties||[]).join('\n'))}</textarea>
+    <label for="e-skills">SKILLS, COMMA SEPARATED</label><input id="e-skills" value="${esc((t.skills||[]).join(', '))}">
+    <label for="e-conn">TOOLS, COMMA SEPARATED</label><input id="e-conn" value="${esc((t.connectors||[]).join(', '))}">
+    <label for="e-appr">NEEDS YOUR APPROVAL FOR</label><input id="e-appr" value="${esc(t.approvals||'')}">
+    <label for="e-hue">NODE COLOUR</label><select id="e-hue">${HUES.map((h,i)=>`<option value="${i}" ${(t.hue%HUES.length)===i?'selected':''}>${['White','Yellow','Sky','Coral','Lavender','Mint','Rose','Lime'][i]}</option>`).join('')}</select>
+    ${LOCAL?`<label for="e-eng">BRAIN</label><select id="e-eng"><option value="">Workspace default (${esc(engineLabel(S.settings.engine))})</option>${Object.entries(ENGINES).map(([k,e])=>`<option value="${k}" ${t.engine===k?'selected':''}>${e.label}</option>`).join('')}</select>`:''}
+    <div class="acts"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" data-cancel="1">Cancel</button></div></form>`;return;
+  }
+  const onMap=S.view==='map';
+  $('#side').innerHTML=`<div class="pc"><div class="mono">NODE INSPECTOR / ${esc(callsign(t))}</div><div style="margin-top:12px">${avatar(t,58)}</div><h2>${esc(t.name)}</h2><div style="color:var(--mute)">${esc(t.role)} · ${t.paused?'paused':'on duty'}</div>
+  <h3>OWNS</h3><div>${esc(t.job)}</div>
+  <h3>STANDING DUTIES</h3>${li(t.duties)}
+  <h3>SKILLS</h3>${ch(t.skills)}
+  <h3>TOOLS</h3>${ch(t.connectors)}
+  <h3>NEEDS YOUR APPROVAL FOR</h3><div>${esc(t.approvals||'Anything sent, posted, bought or deleted')}</div>
+  ${LOCAL?`<h3>BRAIN</h3><div>${esc(engineLabel(engOf(t)))}${t.engine?'':' (workspace default)'}</div>`:''}
+  <h3>MEMORY · ${(t.memory||[]).length}</h3>${(t.memory||[]).length?'<ul class="mem">'+t.memory.map((m,i)=>`<li><span>${esc(m)}</span><button class="x" data-forget="${i}" aria-label="Forget this">×</button></li>`).join('')+'</ul>':'<div style="color:var(--mute)">Learns as you work together</div>'}
+  <div class="acts" id="ret">${onMap?`<button class="btn sm" data-v="${esc(t.id)}">Open desk</button>`:''}<button class="btn ghost sm" data-edit="1">Configure</button><button class="btn ghost sm" data-pause="1">${t.paused?'Resume':'Pause'}</button><button class="btn ghost sm" data-clear="1">Clear chat</button><button class="btn ghost sm danger" data-retire="1">Retire</button><button class="btn ghost sm only-md" data-close="1">Close</button></div></div>`;
+}
+function renderInbox(){
+  const pend=S.inbox.filter(i=>i.state==='pending'),done=S.inbox.filter(i=>i.state!=='pending');
+  const items=(S.inTab==='pending'?pend:done).sort((a,b)=>b.ts-a.ts);
+  $('#feed').innerHTML=`<div class="wrap"><div class="tabs"><button data-tab="pending" class="${S.inTab==='pending'?'on':''}">Waiting · ${pend.length}</button><button data-tab="done" class="${S.inTab==='done'?'on':''}">Handled · ${done.length}</button></div>${items.length?items.map(i=>{const t=tmById(i.tm)||{name:'Former teammate',hue:0};
+    return `<div class="ib"><div class="hd">${avatar(t,28)}<div style="flex:1"><div style="font-weight:600">${esc(i.title)}</div><div class="mono">${esc(t.name.toUpperCase())} · ${day_(i.ts)} ${tm_(i.ts)} · <span class="${i.state==='pending'?'pending':''}">${i.state==='pending'?'WAITING ON YOU':i.state==='approved'?'APPROVED':'SENT BACK'}</span></div></div></div>
+    <textarea id="t-${esc(i.id)}" aria-label="Draft" ${i.state==='pending'?'':'readonly'}>${esc(i.body)}</textarea>${i.state==='pending'?`<div class="row"><button class="btn" data-ok="${esc(i.id)}">Approve and copy</button><input id="n-${esc(i.id)}" placeholder="What should change?"><button class="btn ghost" data-back="${esc(i.id)}">Send back</button></div>`:`<div class="row"><button class="btn ghost sm" data-copy="${esc(i.id)}">Copy text</button><button class="btn ghost sm" data-rm="${esc(i.id)}">Remove</button></div>`}</div>`}).join(''):`<div class="empty"><h2>${S.inTab==='pending'?'Nothing waiting.':'Nothing handled yet.'}</h2><p>When a teammate drafts an email, a post or anything that would leave AXIOM, it lands here. Edit it, approve it, or send it back with a note.</p></div>`}</div>`;
+}
+/* ---------- blueprint topology ---------- */
+function renderMap(){
+  const links={};for(const e of S.log)if(e.action==='Handed off'&&e.to){const k=[e.tm,e.to].sort().join('|');links[k]=(links[k]||0)+1}
+  $('#feed').innerHTML=`<div class="wrap"><div class="sheet"><div class="cap mono"><span>FIG. 01 — TEAM TOPOLOGY</span><span>${S.tms.length} NODES · LIVE</span></div><div class="fig" id="fig"><svg id="topo" role="img" aria-label="Diagram of ${LEAD} connected to each teammate"></svg></div><div class="cap mono" style="border-top:1px solid var(--line);border-bottom:0"><span>SELECT A NODE TO INSPECT IT</span><span>— REPORTS TO ${LEAD.toUpperCase()} &nbsp; ┄ HANDOFF</span></div></div>
+  <div class="dim"><span>PROTOCOL</span></div><div class="sugg">${[['01','Hire',`${LEAD} turns a need into a named role`],['02','Own','The teammate keeps duties and memory'],['03','Hand off','Teammates pass work to each other'],['04','Approve','Anything outgoing waits for you']].map(([n,a,b])=>`<div class="ib" style="margin:0"><div class="mono" style="color:var(--cyan)">${n}</div><b>${a}</b><div style="color:var(--mute);font-size:13.5px">${b}</div></div>`).join('')}</div></div>`;
+  const svg=$('#topo'),fig=$('#fig');
+  const draw=()=>{const W=fig.clientWidth,H=fig.clientHeight;if(!W)return;const cx=W/2,cy=H/2,R=Math.max(90,Math.min(W*0.38,H*0.36)),n=S.tms.length,small=W<520;
+    const pos={};S.tms.forEach((t,i)=>{const a=-Math.PI/2+i*2*Math.PI/Math.max(n,1);pos[t.id]=[cx+R*Math.cos(a),cy+R*Math.sin(a)]});
+    let g=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 6 6 0" stroke="rgba(255,255,255,.25)"/></pattern></defs>`;
+    g+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="rgba(255,255,255,.16)" stroke-dasharray="3 6"/><path d="M${cx-R-20} ${cy}H${cx+R+20}M${cx} ${cy-R-20}V${cy+R+20}" stroke="rgba(255,255,255,.08)"/>`;
+    for(const t of S.tms){const[x,y]=pos[t.id];g+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${S.busy[t.id]?'#ffd98a':t.paused?'rgba(255,255,255,.2)':'rgba(255,255,255,.55)'}" stroke-width="1.2"/>`}
+    for(const k in links){const[a,b]=k.split('|');if(!pos[a]||!pos[b])continue;const[x1,y1]=pos[a],[x2,y2]=pos[b];g+=`<path d="M${x1} ${y1}Q${(x1+x2)/2*0.8+cx*0.2} ${(y1+y2)/2*0.8+cy*0.2} ${x2} ${y2}" fill="none" stroke="#ffd98a" stroke-opacity=".7" stroke-dasharray="4 4" stroke-width="${Math.min(1+links[k]*.4,3)}"/>`}
+    g+=`<g transform="translate(${cx} ${cy})"><rect x="-30" y="-30" width="60" height="60" fill="#1d4f85" stroke="#ffffff" stroke-width="1.5"/><rect x="-30" y="-30" width="60" height="60" fill="url(#hatch)"/><path d="M0-16 14 14H-14Z" fill="none" stroke="#ffffff" stroke-width="1.8"/><path d="M-8 4h16" stroke="#ffd98a" stroke-width="1.8"/><text y="48" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#f4f8fc" letter-spacing="1">${LEAD.toUpperCase()}</text></g>`;
+    S.tms.forEach(t=>{const[x,y]=pos[t.id],c=HUES[(t.hue??0)%HUES.length],sel=S.sel===t.id;const below=y>=cy-4;
+      g+=`<g class="node" data-node="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.name)}, ${esc(t.role)}" transform="translate(${x} ${y})" opacity="${t.paused?.5:1}">${sel?`<circle r="30" fill="none" stroke="${c}" stroke-opacity=".5" stroke-dasharray="2 3"/>`:''}<circle class="ring" r="22" fill="#1d4f85" stroke="${c}" stroke-width="${sel?2.2:1.5}"/><text y="5.5" text-anchor="middle" font-family="Barlow" font-weight="700" font-size="16" fill="${c}">${esc(t.name[0].toUpperCase())}</text>
+      <text y="${below?40:-32}" text-anchor="middle" font-family="Barlow" font-weight="600" font-size="13" fill="#f4f8fc">${esc(t.name)}</text>${small?'':`<text y="${below?55:-48}" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="#b9cbe0">${esc(t.role.length>24?t.role.toUpperCase().slice(0,23)+'…':t.role.toUpperCase())}</text>`}${S.busy[t.id]?`<circle cx="17" cy="-17" r="4" fill="#ffd98a"/>`:''}</g>`});
+    if(!n)g+=`<text x="${cx}" y="${cy+84}" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="#b9cbe0">NO TEAMMATES YET · ASK ${LEAD.toUpperCase()} TO HIRE ONE</text>`;
+    svg.innerHTML=g};
+  if(renderMap.ro)renderMap.ro.disconnect();renderMap.ro=new ResizeObserver(draw);renderMap.ro.observe(fig);draw();
+}
+function renderLog(){
+  const items=[...S.log].filter(e=>S.logTab==='all'||(S.logTab==='drafts'?e.action.startsWith('Draft')||e.action==='Approved'||e.action==='Sent back':e.tm===S.logTab)).sort((a,b)=>b.ts-a.ts).slice(0,200);
+  $('#feed').innerHTML=`<div class="wrap"><div class="tabs"><button data-ltab="all" class="${S.logTab==='all'?'on':''}">All events · ${S.log.length}</button><button data-ltab="drafts" class="${S.logTab==='drafts'?'on':''}">Drafts and approvals</button>${S.tms.map(t=>`<button data-ltab="${esc(t.id)}" class="${S.logTab===t.id?'on':''}">${esc(t.name)}</button>`).join('')}</div>
+  <div class="log">${items.length?items.map((e,i)=>{const t=tmById(e.tm);return `<article><span class="mono ax">${String(i+1).padStart(2,'0')}</span>${t?avatar(t,28):leadAv(28)}<div><b>${esc(e.action)}</b><div style="color:var(--mute);font-size:14px">${esc(e.detail)}</div><div class="mono">${esc(t?t.name.toUpperCase()+' / '+callsign(t):e.tm==='home'?LEAD.toUpperCase():'FORMER TEAMMATE')}</div></div><time>${tm_(e.ts)}<br>${day_(e.ts).toUpperCase()}</time></article>`}).join(''):`<div class="empty"><h2>No events yet.</h2><p>Hires, check-ins, handoffs, memories and drafts all show up here as your team works.</p></div>`}</div></div>`;
+}
+
+/* ---------- agents ---------- */
+const roster=except=>S.tms.filter(t=>t.id!==except).map(t=>`- ${t.name} (${t.role})${t.paused?' [paused]':''}: ${t.job}`).join('\n')||'- (nobody yet)';
+const today=()=>new Date().toLocaleString([], {weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
+function leadPrompt(){return `You are ${LEAD}, the lead agent of AXIOM, a teammate workspace. It is ${today()}.
+Your one job: turn what the person needs into persistent AI teammates. You do NOT do the work yourself, and you never set up scheduled routines, reminders, cron jobs or one-off tasks. Every need, even a single task or a recurring chore, becomes an ongoing role owned by a named teammate.
+How to act:
+- When the person describes a need, hire a teammate with hire_teammate right away using sensible defaults. Ask one short question first only if you truly cannot tell what outcome they want.
+- Give each teammate a friendly human first name (unique on the team), a clear role title, a job sentence stating the outcome they own, 3 to 5 standing duties (things they keep watching or maintaining), skills, the tools or apps they would use, and what needs the person's approval.
+- If someone on the team already fits, use assign_to_teammate (and update_teammate to widen their job) instead of hiring a duplicate. If the person asks for a task, route it to the right teammate. Do not assign work to paused teammates.
+- After acting, reply in 2 to 4 short sentences: who you hired or briefed, what they own, what you assumed, and that the person can open their desk in the sidebar.
+Current team:
+${roster()}`}
+function tmPrompt(t){return `You are ${t.name}, ${t.role}, a persistent AI teammate in the person's AXIOM workspace. Your lead is ${LEAD}. It is ${today()}.
+You own this outcome: ${t.job}
+Standing duties:
+${(t.duties||[]).map(d=>'- '+d).join('\n')}
+Skills: ${(t.skills||[]).join(', ')}
+Tools you would use: ${(t.connectors||[]).join(', ')}. You have no live access to them here: when you need data from them, ask the person to paste it or work from what they've told you, and say so plainly. Never invent data you have not been given.
+Needs approval: ${t.approvals||'anything sent, posted, bought or deleted'}.
+What you remember about the person and this work:
+${(t.memory||[]).map(m=>'- '+m).join('\n')||'- (nothing yet)'}
+Your colleagues:
+${roster(t.id)}
+How you work: you are a teammate who owns results over time, not a one-off task runner. Be proactive: say what you will keep an eye on, follow up on earlier threads, and suggest next steps. Save lasting preferences and facts with remember. Anything that would leave the app (an email, a post, a message, a purchase) goes through propose_for_approval as a complete draft; never say it was sent. If something is a colleague's area, use hand_off. Write like a capable colleague: short, warm, concrete.`}
+function leadTools(after){return[
+  {name:'hire_teammate',description:'Hire a new persistent AI teammate who owns an ongoing outcome.',inputSchema:{type:'object',properties:{name:{type:'string'},role:{type:'string'},job:{type:'string',description:'One sentence: the outcome they own'},duties:{type:'array',items:{type:'string'}},skills:{type:'array',items:{type:'string'}},connectors:{type:'array',items:{type:'string'}},approvals:{type:'string'},first_message:{type:'string',description:'Their first message to the person: introduce themselves, what they will own, and the one or two things they need from the person to get started'}},required:['name','role','job','duties','first_message']},
+   async execute(i){if(tmByName(i.name))throw new Error('Name already taken on the team');const t=await hire(i,String(i.first_message||''));after.push({hire:t.id});return{ok:true}}},
+  {name:'update_teammate',description:'Change an existing teammate (by name): role, job, duties, skills, connectors, approvals.',inputSchema:{type:'object',properties:{name:{type:'string'},role:{type:'string'},job:{type:'string'},duties:{type:'array',items:{type:'string'}},skills:{type:'array',items:{type:'string'}},connectors:{type:'array',items:{type:'string'}},approvals:{type:'string'}},required:['name']},
+   async execute(i){const t=tmByName(i.name);if(!t)throw new Error('No teammate named '+i.name);for(const k of['role','job','duties','skills','connectors','approvals'])if(i[k]!=null)t[k]=i[k];await put('teammates',t);await logIt(t.id,'Role updated',`${LEAD} updated ${t.name}'s role`);renderNav();return{ok:true}}},
+  {name:'assign_to_teammate',description:'Give work to an existing teammate. They pick it up in their own thread.',inputSchema:{type:'object',properties:{name:{type:'string'},message:{type:'string'}},required:['name','message']},
+   async execute(i){const t=tmByName(i.name);if(!t)throw new Error('No teammate named '+i.name);if(t.paused)throw new Error(t.name+' is paused');await addMsg(t.id,'me',String(i.message),{from:LEAD});await logIt(t.id,'Assigned',String(i.message));after.push({run:t.id});return{ok:true}}}
+]}
+function tmTools(t,after){return[
+  {name:'remember',description:'Save a lasting fact or preference about the person or this work.',inputSchema:{type:'object',properties:{fact:{type:'string'}},required:['fact']},
+   async execute(i){t.memory=[...(t.memory||[]),String(i.fact).slice(0,300)].slice(-40);await put('teammates',t);await logIt(t.id,'Remembered',i.fact);return{ok:true}}},
+  {name:'add_duty',description:'Add a standing duty you will keep owning.',inputSchema:{type:'object',properties:{duty:{type:'string'}},required:['duty']},
+   async execute(i){t.duties=[...(t.duties||[]),String(i.duty)];await put('teammates',t);await logIt(t.id,'New duty',i.duty);return{ok:true}}},
+  {name:'propose_for_approval',description:'Put a complete draft (email, post, message, purchase, change) in the person\'s Approvals inbox. Nothing is sent until they approve.',inputSchema:{type:'object',properties:{title:{type:'string'},body:{type:'string',description:'The complete draft text'}},required:['title','body']},
+   async execute(i){const it={id:uid(),tm:t.id,title:String(i.title).slice(0,120),body:String(i.body),state:'pending',ts:Date.now()};S.inbox.push(it);await put('inbox',it);await logIt(t.id,'Drafted for approval',it.title,'active');renderNav();return{ok:true,status:'waiting for approval'}}},
+  {name:'hand_off',description:'Hand part of the work to a colleague by name.',inputSchema:{type:'object',properties:{teammate_name:{type:'string'},note:{type:'string'}},required:['teammate_name','note']},
+   async execute(i){const o=tmByName(i.teammate_name);if(!o||o.id===t.id)throw new Error('No colleague named '+i.teammate_name);if(o.paused)throw new Error(o.name+' is paused');await addMsg(o.id,'me',String(i.note),{from:t.name});const e={id:uid(),tm:t.id,to:o.id,action:'Handed off',detail:`To ${o.name}: ${String(i.note).slice(0,200)}`,status:'done',ts:Date.now()};S.log.push(e);await put('log',e);after.push({run:o.id});return{ok:true}}}
+]}
+async function hire(i,first){
+  const t={id:uid(),name:String(i.name).slice(0,40),role:String(i.role||'Teammate').slice(0,80),job:String(i.job||''),duties:(i.duties||[]).map(String),skills:(i.skills||[]).map(String),connectors:(i.connectors||[]).map(String),approvals:String(i.approvals||''),memory:(i.memory||[]).map(String),hue:S.tms.reduce((m,x)=>Math.max(m,(x.hue??0)+1),0),created:Date.now()};
+  S.tms.push(t);await put('teammates',t);S.msgs[t.id]=[];
+  if(first)await addMsg(t.id,'bot',first);
+  await logIt(t.id,'Hired',`${t.name} joined as ${t.role}`);
+  renderNav();return t;
+}
+const history=key=>(S.msgs[key]||[]).filter(m=>m.who==='me'||m.who==='bot').slice(-30);
+function convo(key,sys){
+  const out=[{role:'user',content:sys},{role:'assistant',content:'Understood.'}];
+  for(const m of history(key)){const role=m.who==='me'?'user':'assistant';const c=(m.from?`[Message from ${m.from}] `:'')+m.text;
+    const last=out[out.length-1];if(last.role===role)last.content+='\n\n'+c;else out.push({role,content:c})}
+  if(out[out.length-1].role!=='user')out.push({role:'user',content:'(Continue.)'});
+  return out;
+}
+function textPrompt(key,sys,tools){
+  const tl=tools.map(t=>`- ${t.name}: ${t.description} Input fields: ${Object.entries(t.inputSchema.properties).map(([k,v])=>k+' ('+(v.type==='array'?'list of strings':'string')+')').join(', ')}`).join('\n');
+  const h=history(key).map(m=>(m.who==='me'?(m.from?`${m.from} (colleague)`:'Person'):'You')+': '+m.text).join('\n\n');
+  return `${sys}
+
+Actions you can take (list them in "actions"; they run when you reply):
+${tl}
+
+Conversation so far:
+${h||'(none)'}
+
+Reply to the latest message. Respond with ONLY a JSON object and nothing else, in this shape:
+{"reply": "what you say to the person, markdown allowed", "actions": [{"tool": "action_name", "input": {"field": "value"}}]}
+Use "actions": [] when you take no action. Do not use any other tools, files or commands.`;
+}
+function parseJSON(s){s=String(s||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)return null;try{return JSON.parse(s.slice(a,b+1))}catch(e){return null}}
+async function think(key,sys,tools,onText){
+  if(!LOCAL){const r=await S.sample(convo(key,sys),{cache:false,tools,onText});return r.text||''}
+  const engine=engOf(tmById(key));
+  if(!(S.engines[engine]||{}).ok)throw new Error(`${engineLabel(engine)} isn't set up on this Mac yet. ${ENGINES[engine].fix}, then reload.`);
+  const t0=Date.now(),tick=setInterval(()=>onText({text:`Thinking with ${engineLabel(engine)}… ${Math.round((Date.now()-t0)/1000)}s`}),1000);
+  try{
+    const r=await api('/api/ask',{engine,prompt:textPrompt(key,sys,tools)});
+    const j=parseJSON(r.text);if(!j)return r.text;
+    for(const a of Array.isArray(j.actions)?j.actions:[]){const tl=tools.find(x=>x.name===a.tool);if(!tl)continue;try{await tl.execute(a.input||{})}catch(e){console.warn(e)}}
+    return String(j.reply||'');
+  }finally{clearInterval(tick)}
+}
+async function run(key,depth=0){
+  if(!ready()||S.busy[key])return;
+  const t=tmById(key);if(key!=='home'&&(!t||t.paused))return;
+  if(GHM){S.busy[key]=true;live[key]='Sending to GitHub…';if(S.view===key)await render();else renderNav();ghKick();return}
+  S.busy[key]=true;live[key]='';if(S.view===key)await render();else{renderNav();if(S.view==='map')renderMap()}
+  const after=[];
+  try{
+    const text=await think(key,t?tmPrompt(t):leadPrompt(),t?tmTools(t,after):leadTools(after),({text})=>{live[key]=text;showLive(key)});
+    await addMsg(key,'bot',text.trim()||'Done.');
+    for(const a of after)if(a.hire)await addMsg('home','hire','',{tm:a.hire});
+  }catch(e){
+    const c=e&&e.code;await addMsg(key,'sys',c==='rate_limited'?'Too many requests just now. Try again in a minute.':c==='not_granted'?'Claude access was declined for this page.':(e&&e.message||'Something went wrong.'));
+    if(c==='not_granted')S.sample=null;
+  }
+  S.busy[key]=false;delete live[key];
+  if(S.view===key||S.view==='home'||S.view==='map'||S.view==='log')await render();else{renderNav();if(!S.edit&&tmById(S.view))renderSide(tmById(S.view))}
+  if(depth<2)for(const a of after)if(a.run&&a.run!==key)run(a.run,depth+1);
+}
+async function send(text){
+  text=text.trim();if(!text||!ready())return;const key=S.view;if(S.busy[key])return;
+  $('#ta').value='';$('#ta').style.height='auto';$('#menu').hidden=true;
+  const m=key==='home'&&text.match(/^@(\S+)\s+([\s\S]+)/);const to=m&&tmByName(m[1]);
+  if(to){if(to.paused){flash(`${to.name} is paused. Resume them first.`);return}
+    await addMsg('home','sys',`Sent to ${to.name}`);await addMsg(to.id,'me',m[2]);await logIt(to.id,'Direct message',m[2]);S.view=to.id;await render();run(to.id);return}
+  await addMsg(key,'me',text);run(key);
+}
+async function checkIn(t){if(t.paused)return;t.lastCheck=Date.now();await put('teammates',t);await logIt(t.id,'Checked in','Reviewed duties, memory and open threads');await addMsg(t.id,'sys','Check-in');await addMsg(t.id,'me','Check in: review your standing duties, what you remember and our recent conversation. Tell me where things stand, flag anything that needs me, and put any drafts that are ready into my approvals.');await run(t.id)}
+
+/* ---------- search ---------- */
+let hits=[],hi=0;
+function openSearch(){$('#dlg').hidden=false;$('#q').value='';doSearch();$('#q').focus()}
+function closeSearch(){$('#dlg').hidden=true}
+function doSearch(){
+  const q=$('#q').value.toLowerCase().trim();hits=[];
+  for(const t of S.tms)if(!q||`${t.name} ${t.role} ${t.job} ${(t.skills||[]).join(' ')}`.toLowerCase().includes(q))hits.push({v:t.id,t,title:`${t.name}, ${t.role}`,sub:t.job});
+  if(q){for(const k in S.msgs)for(const m of S.msgs[k])if(m.text&&m.text.toLowerCase().includes(q)){const t=tmById(k);hits.push({v:k,t,title:t?t.name:LEAD,sub:m.text.slice(0,120)});if(hits.length>40)break}
+    for(const i of S.inbox)if(`${i.title} ${i.body}`.toLowerCase().includes(q))hits.push({v:'inbox',t:tmById(i.tm),title:'Draft: '+i.title,sub:i.body.slice(0,120)})}
+  hits=hits.slice(0,30);hi=0;paintHits();
+}
+function paintHits(){$('#res').innerHTML=hits.length?hits.map((h,i)=>`<button data-hit="${i}" class="${i===hi?'sel':''}">${h.t?avatar(h.t,26):leadAv(26)}<span><b>${esc(h.title)}</b><div style="color:var(--mute);font-size:13.5px">${esc(h.sub)}</div></span></button>`).join(''):'<div class="mono" style="padding:10px">NO MATCHES</div>'}
+function pick(i){const h=hits[i];if(!h)return;closeSearch();S.view=h.v;S.edit=false;render()}
+
+/* ---------- events ---------- */
+function mentionMenu(){const m=$('#menu');const act=S.tms.filter(t=>!t.paused);if(!act.length){m.hidden=true;return}
+  m.innerHTML='<div class="mono" style="padding:4px 8px">MESSAGE A TEAMMATE DIRECTLY</div>'+act.map(t=>`<button data-mention="${esc(t.name)}">${avatar(t,26)}<span><b>${esc(t.name)}</b><div style="color:var(--mute);font-size:12.5px">${esc(t.role)}</div></span></button>`).join('');m.hidden=false}
+document.addEventListener('click',async e=>{
+  const n=e.target.closest('[data-node]');if(n){S.sel=n.dataset.node;S.edit=false;await render();$('#side').classList.add('open');return}
+  const b=e.target.closest('button');
+  if(!e.target.closest('#menu')&&!(b&&b.id==='atb'))$('#menu').hidden=true;
+  if(e.target.id==='dlg'){closeSearch();return}
+  if(!b)return;
+  if(b.dataset.hit!=null){pick(+b.dataset.hit);return}
+  if(b.dataset.v){S.view=b.dataset.v;S.edit=false;try{localStorage.setItem('crew:view',S.view)}catch(_){}render();return}
+  if(b.dataset.search){openSearch();return}
+  if(b.dataset.signout){try{localStorage.removeItem('axiom:gh')}catch(_){}location.reload();return}
+  if(b.id==='atb'){$('#menu').hidden?mentionMenu():$('#menu').hidden=true;return}
+  if(b.dataset.mention){const ta=$('#ta');ta.value='@'+b.dataset.mention+' '+ta.value.replace(/^@\S*\s*/,'');$('#menu').hidden=true;ta.focus();return}
+  if(b.dataset.hire){S.view='home';await render();const ta=$('#ta');ta.value='I need a teammate who ';ta.focus();return}
+  if(b.dataset.tpl!=null){const x=TEMPLATES[+b.dataset.tpl];let nm=x.name,k=2;while(tmByName(nm))nm=x.name+' '+k++;
+    const t=await hire({...x,name:nm},`Hi, I'm ${nm}. I'll own this from here: ${x.job.charAt(0).toLowerCase()+x.job.slice(1)}\n\nI've started with what's in your Brain folder. Tell me what's changed and what matters most this week.`);
+    await addMsg('home','hire','',{tm:t.id});S.view=t.id;render();return}
+  if(b.dataset.hireall){for(const x of rec()){const t=await hire(x,`Hi, I'm ${x.name}. I'll own this from here: ${x.job.charAt(0).toLowerCase()+x.job.slice(1)}\n\nI've started with what's in your Brain folder. Tell me what's changed and what matters most this week.`);await addMsg('home','hire','',{tm:t.id})}render();return}
+  if(b.dataset.eng){if(!(S.engines[b.dataset.eng]||{}).ok){flash(ENGINES[b.dataset.eng].fix+'. Then reload this page.');return}S.settings.engine=b.dataset.eng;await saveSettings();render();return}
+  const cur=tmById(S.view)||tmById(S.sel);
+  if(b.id==='shift'){checkIn(tmById(S.view));return}
+  if(b.id==='standup'){await addMsg('home','sys','Team stand-up');for(const t of S.tms.filter(t=>!t.paused))await checkIn(t);return}
+  if(b.id==='prof'){$('#side').classList.add('open');return}
+  if(b.dataset.close){$('#side').classList.remove('open');return}
+  if(b.dataset.edit){S.edit=true;renderSide(cur);$('#side').classList.add('open');return}
+  if(b.dataset.cancel){S.edit=false;renderSide(cur);return}
+  if(b.dataset.pause){cur.paused=!cur.paused;await put('teammates',cur);await logIt(cur.id,cur.paused?'Paused':'Resumed',`${cur.name} was ${cur.paused?'paused':'resumed'}`);render();return}
+  if(b.dataset.forget!=null){cur.memory.splice(+b.dataset.forget,1);await put('teammates',cur);renderSide(cur);return}
+  if(b.dataset.clear){$('#ret').innerHTML=`<div style="width:100%">Clear the conversation? ${esc(cur.name)} keeps their memory and duties.</div><button class="btn ghost sm danger" data-clear2="1">Clear chat</button><button class="btn ghost sm" data-cancel="1">Keep</button>`;return}
+  if(b.dataset.clear2){await dropCol('m-'+cur.id);S.msgs[cur.id]=[];render();return}
+  if(b.dataset.retire){$('#ret').innerHTML=`<div style="width:100%">Retiring removes ${esc(cur.name)} and their history.</div><button class="btn ghost sm danger" data-retire2="1">Yes, retire</button><button class="btn ghost sm" data-cancel="1">Keep</button>`;return}
+  if(b.dataset.retire2){const id=cur.id;await logIt(id,'Retired',`${cur.name} left the team`);S.tms=S.tms.filter(t=>t.id!==id);await del('teammates',id);await dropCol('m-'+id);delete S.msgs[id];if(S.sel===id)S.sel=null;if(S.view===id)S.view='home';render();return}
+  if(b.dataset.tab){S.inTab=b.dataset.tab;renderInbox();return}
+  if(b.dataset.ltab){S.logTab=b.dataset.ltab;renderLog();return}
+  if(b.dataset.ok){const it=S.inbox.find(i=>i.id===b.dataset.ok);it.body=$('#t-'+it.id).value;it.state='approved';await put('inbox',it);
+    let copied=false;try{await navigator.clipboard.writeText(it.body);copied=true}catch(_){}
+    await addMsg(it.tm,'sys',`Approved: ${it.title}`);await logIt(it.tm,'Approved',it.title);renderNav();renderInbox();
+    flash(copied?`Approved and copied "${it.title}". Paste it where it needs to go.`:`Approved "${it.title}". Open Handled to copy it.`);return}
+  if(b.dataset.back){const it=S.inbox.find(i=>i.id===b.dataset.back);const note=($('#n-'+it.id).value||'').trim()||'Please revise this.';it.body=$('#t-'+it.id).value;it.state='returned';await put('inbox',it);
+    await addMsg(it.tm,'me',`I sent back your draft "${it.title}": ${note}`);await logIt(it.tm,'Sent back',`${it.title}: ${note}`);renderNav();renderInbox();run(it.tm);return}
+  if(b.dataset.copy){const it=S.inbox.find(i=>i.id===b.dataset.copy);try{await navigator.clipboard.writeText(it.body);b.textContent='Copied'}catch(_){b.textContent='Select the text to copy'}return}
+  if(b.dataset.rm){S.inbox=S.inbox.filter(i=>i.id!==b.dataset.rm);await del('inbox',b.dataset.rm);renderNav();renderInbox();return}
+});
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#dlg').hidden?openSearch():closeSearch();return}
+  if(!$('#dlg').hidden){if(e.key==='Escape')closeSearch();else if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(hi+1,hits.length-1);paintHits()}else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(hi-1,0);paintHits()}else if(e.key==='Enter'){e.preventDefault();pick(hi)}return}
+  if(e.key==='Escape'){$('#menu').hidden=true;$('#side').classList.remove('open')}
+  const n=e.target.closest&&e.target.closest('[data-node]');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+});
+$('#q').addEventListener('input',doSearch);
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(e.target.id==='form'){send($('#ta').value);return}
+  if(e.target.id==='gateform'){gateSubmit();return}
+  if(e.target.id==='edform'){const t=tmById(S.view)||tmById(S.sel),v=id=>$('#'+id).value.trim(),sp=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
+    const nm=v('e-name')||t.name;const clash=tmByName(nm);if(clash&&clash.id!==t.id){$('#e-name').setCustomValidity('Someone on the team already has that name');$('#e-name').reportValidity();return}
+    Object.assign(t,{name:nm,role:v('e-role')||t.role,job:v('e-job'),duties:v('e-duties').split('\n').map(x=>x.trim()).filter(Boolean),skills:sp(v('e-skills')),connectors:sp(v('e-conn')),approvals:v('e-appr'),hue:+$('#e-hue').value});
+    if(LOCAL){const en=$('#e-eng').value;if(en)t.engine=en;else delete t.engine}
+    await put('teammates',t);await logIt(t.id,'Configured',`${t.name}'s profile was edited`);S.edit=false;render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='e-name')e.target.setCustomValidity('')});
+$('#ta').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send($('#ta').value)}});
+$('#ta').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,180)+'px';if(S.view==='home'&&/^@\S*$/.test(t.value))mentionMenu();else if(!/^@/.test(t.value))$('#menu').hidden=true});
+
+/* ---------- boot ---------- */
+async function load(){
+  S.tms=await list('teammates');S.inbox=await list('inbox');S.log=(await list('log')).sort(byTs);S.msgs={};
+  const st=(await list('settings')).find(x=>x.id==='app');if(st)S.settings={...S.settings,...st};
+  for(const t of S.tms)await msgs(t.id);await msgs('home');
+  let v='home';try{v=localStorage.getItem('crew:view')||'home'}catch(_){}
+  S.view=(['home','inbox','map','log'].includes(v)||tmById(v))?v:'home';await render();
+}
+async function boot(){
+  if(GHM){
+    if(!GH){showGate();return}
+    render();
+    try{localData={};await ghPull();syncState()}catch(e){showGate(e.status===401?'GitHub refused the saved token. It may have expired: make a new one.':e.status===404?'Can\'t reach your repo with the saved token.':'Could not reach GitHub: '+e.message);return}
+    await load();
+    if(waiting().length)ghKick();
+    const poll=()=>{if(document.visibilityState!=='visible'||ghWatching)return;ghRefresh().then(ch=>{if(ch){quietRender();if(waiting().length)ghWatch()}}).catch(e=>console.warn(e))};
+    setInterval(poll,30000);document.addEventListener('visibilitychange',poll);
+    return;
+  }
+  render();
+  if(LOCAL){
+    try{localData=(await api('/api/state')).data||{}}catch(e){localData={}}
+    try{S.engines=(await api('/api/engines')).engines||{}}catch(e){S.engines={}}
+    await load();
+    if(!(S.engines[S.settings.engine]||{}).ok){const other=Object.keys(ENGINES).find(k=>(S.engines[k]||{}).ok);if(other){S.settings.engine=other;await saveSettings()}}
+    if(!Object.values(S.engines).some(x=>x&&x.ok)){$('#banner').hidden=false;$('#banner').textContent='Neither Claude Code nor Codex is signed in on this Mac yet. '+ENGINES.claude.fix+', or '+ENGINES.codex.fix.replace('In Terminal, run','run')+'. Then reload.'}
+    render();return;
+  }
+  const timer=new Promise(r=>setTimeout(()=>r(null),10000));
+  const [d,u]=await Promise.all([Promise.race([window.claude?claude.use('db'):null,timer]),Promise.race([window.claude?claude.use('user'):null,timer])]);
+  if(d&&u){try{uidUser=await u.id();db=d}catch(_){db=null}}
+  await load();
+  S.sample=window.claude?await Promise.race([claude.use('sample'),timer]):null;
+  if(!S.sample){$('#banner').hidden=false;$('#banner').textContent='Claude isn\'t available in this view, so your team can\'t reply. Open this page on claude.ai, or use the Mac version.'}
+  render();
+}
+boot();
+}
+</script>
+</body>
+</html>
